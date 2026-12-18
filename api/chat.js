@@ -9,18 +9,18 @@ const handler = async (req) => {
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: String(m.content).slice(0, 2000) }],
     }));
-    const MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"];
-    const body = JSON.stringify({
-      systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بأربع جمل على الأكثر، ولا تحذف تنبيه الخطر أو اسم المرجع." }] },
+    const MODELS = [["gemini-3.5-flash-lite", "minimal"], ["gemini-3.8-flash", "low"], ["gemini-4-hydrogen", "low"]];
+    const bodyFor = (level) => JSON.stringify({
+      systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بثلاث جمل قصيرة على الأكثر، ولا تحذف تنبيه الخطر أو اسم المرجع." }] },
       contents,
-      generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
+      generationConfig: { maxOutputTokens: 500, thinkingConfig: { thinkingLevel: level } },
     });
     let r = null;
-    for (const model of MODELS) {
+    for (const [model, level] of MODELS) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-        body,
+        body: bodyFor(level),
         signal: AbortSignal.timeout(12000),
       }).catch((e) => { console.error(model, String(e)); return null; });
       if (res && res.ok) { r = res; break; }
