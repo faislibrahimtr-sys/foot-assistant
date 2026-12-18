@@ -11,7 +11,7 @@ const handler = async (req) => {
     }));
     const MODELS = [["gemini-3.5-flash-lite", "minimal"], ["gemini-3.8-flash", "low"], ["gemini-4-hydrogen", "low"]];
     const bodyFor = (level) => JSON.stringify({
-      systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بثلاث جمل قصيرة على الأكثر، ولا تحذف تنبيه الخطر أو اسم المرجع." }] },
+      systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بثلاث جمل قصيرة على الأكثر، اذكر تنبيه الخطر فقط إذا كان السؤال عن جرح أو تقرح أو تورم أو احمرار أو تغير لون أو علامة خطر، ولا تذكره في غير ذلك." }] },
       contents,
       generationConfig: { maxOutputTokens: 500, thinkingConfig: { thinkingLevel: level } },
     });
