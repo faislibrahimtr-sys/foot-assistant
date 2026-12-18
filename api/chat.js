@@ -9,16 +9,24 @@ const handler = async (req) => {
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: String(m.content).slice(0, 2000) }],
     }));
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بأربع جمل على الأكثر، ولا تحذف تنبيه الخطر أو اسم المرجع." }] },
-        contents,
-        generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
-      }),
+    const MODELS = ["gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite"];
+    const body = JSON.stringify({
+      systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بأربع جمل على الأكثر، ولا تحذف تنبيه الخطر أو اسم المرجع." }] },
+      contents,
+      generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
     });
-    if (!r.ok) { console.error(r.status, await r.text()); return Response.json({ error: true }, { status: 502 }); }
+    let r = null;
+    for (const model of MODELS) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+        body,
+        signal: AbortSignal.timeout(12000),
+      }).catch((e) => { console.error(model, String(e)); return null; });
+      if (res && res.ok) { r = res; break; }
+      if (res) console.error(model, res.status, (await res.text()).slice(0, 300));
+    }
+    if (!r) return Response.json({ error: true }, { status: 502 });
 
     let buffer = "";
     const toText = new TransformStream({
