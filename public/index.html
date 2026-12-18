@@ -39,7 +39,10 @@ async function ask(q){
   q=(q||'').trim();if(!q||busy)return;
   busy=true;go.disabled=true;inp.value='';ex.hidden=true;add(q,'u');const a=add('لحظة…');
   const msgs=hist.slice(-6).concat({role:'user',content:q});
-  try{const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs})});const r=await res.json();if(!res.ok||!r.text)throw 0;a.textContent=r.text;hist.push({role:'user',content:q},{role:'assistant',content:r.text})}
+  try{const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:msgs})});if(!res.ok)throw 0;
+    const rd=res.body.getReader(),dec=new TextDecoder();let t='';
+    for(;;){const{done,value}=await rd.read();if(done)break;t+=dec.decode(value,{stream:true});a.textContent=t;chat.scrollTop=chat.scrollHeight}
+    if(!t)throw 0;hist.push({role:'user',content:q},{role:'assistant',content:t})}
   catch(e){a.textContent='تعذّر الحصول على جواب الآن. حاول مرة أخرى بعد قليل، وإن كانت هناك علامة خطر فراجع الطبيب دون انتظار.';inp.value=q}
   busy=false;go.disabled=false;chat.scrollTop=chat.scrollHeight;
 }

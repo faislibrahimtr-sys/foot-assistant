@@ -9,16 +9,33 @@ const handler = async (req) => {
       role: m.role === "assistant" ? "model" : "user",
       parts: [{ text: String(m.content).slice(0, 2000) }],
     }));
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent", {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:streamGenerateContent?alt=sse", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: RULES }] }, contents }),
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: RULES + "\nأجب باختصار، بأربع جمل على الأكثر، ولا تحذف تنبيه الخطر أو اسم المرجع." }] },
+        contents,
+        generationConfig: { thinkingConfig: { thinkingLevel: "low" } },
+      }),
     });
     if (!r.ok) { console.error(r.status, await r.text()); return Response.json({ error: true }, { status: 502 }); }
-    const data = await r.json();
-    const text = (data.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
-    if (!text) return Response.json({ error: true }, { status: 502 });
-    return Response.json({ text });
+
+    let buffer = "";
+    const toText = new TransformStream({
+      transform(chunk, controller) {
+        buffer += chunk;
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          const parts = JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts ?? [];
+          const text = parts.filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+          if (text) controller.enqueue(text);
+        }
+      },
+    });
+    const stream = r.body.pipeThrough(new TextDecoderStream()).pipeThrough(toText).pipeThrough(new TextEncoderStream());
+    return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } catch (e) {
     console.error(e);
     return Response.json({ error: true }, { status: 500 });
